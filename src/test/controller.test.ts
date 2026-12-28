@@ -30,6 +30,7 @@ function harness() {
     const sent: [string, number, { timestamp: Date; data: Record<string, unknown> }][] = [];
     const noop = () => ({ dispose() {} });
     let focusListener = () => {};
+    let editorListener = () => {};
     let timer = () => {};
     // What the AFK watcher's bucket holds; undefined: there is no such bucket
     let afk: (() => { timestamp: Date; duration: number; data: { status: string } }[]) | undefined;
@@ -46,7 +47,10 @@ function harness() {
         },
         createOutputChannel: () => ({ appendLine() {}, dispose() {} }),
         onDidChangeTextEditorSelection: noop,
-        onDidChangeActiveTextEditor: noop,
+        onDidChangeActiveTextEditor: (listener: () => void, receiver: unknown) => {
+            editorListener = () => listener.call(receiver);
+            return noop();
+        },
         showErrorMessage: (message: string) => errors.push(message),
         activeTextEditor: undefined as { document: { uri: object; fileName: string; languageId: string } } | undefined,
         activeTerminal: undefined as
@@ -136,6 +140,12 @@ function harness() {
             rate = value;
         },
         tick: () => timer(),
+        showEditor: (fileName?: string) => {
+            hostWindow.activeTextEditor = fileName
+                ? { document: { uri: {}, fileName, languageId: 'python' } }
+                : undefined;
+            editorListener();
+        },
         focus: (focused: boolean) => {
             hostWindow.state.focused = focused;
             focusListener();
@@ -347,6 +357,32 @@ describe('controller reload and heartbeat capture', () => {
         await h.controller._collectAndSendHeartbeat();
         assert.strictEqual(h.sent.length, before + 1);
         h.controller.dispose();
+    });
+
+    it('sends nothing for the moment without an editor between two tabs', async () => {
+        const { requests, sent, retries, advance, showEditor, tick } = harness();
+        requests[0].resolve({ alreadyExist: true });
+        await settle();
+        const files = () => sent.map(([, , event]) => event.data.file);
+        for (const file of ['/project/a.py', '/project/b.py']) {
+            showEditor(undefined);
+            await settle();
+            advance(20);
+            tick(); // the timer can fall into this moment, too
+            await settle();
+            showEditor(file);
+            await settle();
+            advance(6000);
+        }
+        assert.deepStrictEqual(files(), ['/project/a.py', '/project/b.py']);
+
+        // A tab without an editor that stays open is still reported
+        showEditor(undefined);
+        await settle();
+        advance(500);
+        [...retries.values()].pop()!();
+        await settle();
+        assert.deepStrictEqual(files(), ['/project/a.py', '/project/b.py', 'unknown']);
     });
 
     it('counts focused time without a working AFK watcher', async () => {

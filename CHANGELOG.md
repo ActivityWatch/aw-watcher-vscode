@@ -5,6 +5,9 @@
 Code-review fixes over 0.7.0.
 
 ### Fixed
+- Switching between two files no longer records a zero-length `unknown` event
+  (or `project (terminal)` with a terminal open) that split the time of the
+  file (#57).
 - Tracking starts by itself when the ActivityWatch server comes up after VS Code:
   the extension looks for it every 30 s and shows the error once.
 - Basic Auth: credentials were embedded in the base URL, which Node's `fetch`
