@@ -24,7 +24,7 @@ import {
     parseMaxHeartbeatsPerSec,
     shouldSendHeartbeat,
 } from './throttle';
-import { applyAuthorization, resolveServer } from './server';
+import { applyAuthorization, connectErrorMessage, resolveServer } from './server';
 import { sanitizeRemoteUrl } from './git-remote';
 
 const execFileAsync = promisify(execFile);
@@ -132,6 +132,7 @@ class ActivityWatch {
     private _serverUrl: string = '';
     private _authUser: string = '';
     private _authPassword: string = '';
+    private _apiKey: string = '';
 
     // Cache PID -> cwd for terminals without shellIntegration
     private _pidCwdCache: Map<number, { cwd: string; time: number }> = new Map();
@@ -221,20 +222,20 @@ class ActivityWatch {
         this._bucketCreated = false;
 
         // (Re)create client so serverUrl/auth changes apply on Reload
-        const server = resolveServer(this._serverUrl, this._authUser, this._authPassword);
+        const server = resolveServer(this._serverUrl, this._authUser, this._authPassword, this._apiKey);
         this._client = new AWClient(this._bucket.clientName, {
             testing: false,
             baseURL: server.baseURL,
         });
         applyAuthorization(this._client, server.authorization);
 
-        this._ensureBucket(generation);
+        this._ensureBucket(generation, server.authorization);
         this.initGit().then((res) => (this._git = res));
     }
 
     // Create new Bucket (if not existing). The server may still be starting
-    // (both launched at login), so keep trying, but show the error only once.
-    private _ensureBucket(generation: number, isRetry = false) {
+    // (both launched at login), so keep trying, but show each error only once.
+    private _ensureBucket(generation: number, authorization: string | undefined, shown = new Set<string>()) {
         this._client
             .ensureBucket(this._bucket.id, this._bucket.eventType, this._bucket.hostName)
             .then((res) => {
@@ -252,15 +253,17 @@ class ActivityWatch {
                 if (generation !== this._initGeneration) {
                     return;
                 }
-                if (!isRetry) {
-                    this._handleError(
-                        "Couldn't connect to the ActivityWatch server. Tracking starts by itself once the server is running.",
-                        true
-                    );
+                const message = connectErrorMessage(err, authorization);
+                if (!shown.has(message)) {
+                    shown.add(message);
+                    this._handleError(message, true);
                 }
                 this._bucketCreated = false;
                 this._log(`Error creating bucket: ${err instanceof Error ? err.message : String(err)}`);
-                this._connectTimer = setTimeout(() => this._ensureBucket(generation, true), CONNECT_RETRY_MS);
+                this._connectTimer = setTimeout(
+                    () => this._ensureBucket(generation, authorization, shown),
+                    CONNECT_RETRY_MS
+                );
             });
     }
 
@@ -298,6 +301,10 @@ class ActivityWatch {
         const authPassword = extConfigurations.get('authPassword');
         if (typeof authPassword === 'string') {
             this._authPassword = authPassword;
+        }
+        const apiKey = extConfigurations.get('apiKey');
+        if (typeof apiKey === 'string') {
+            this._apiKey = apiKey;
         }
     }
 

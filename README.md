@@ -86,8 +86,9 @@ This extension adds the following settings:
 - `aw-watcher-vscode.enabled`: Enable or disable the ActivityWatch editor watcher (default: `true`).
 - `aw-watcher-vscode.serverUrl`: Optional ActivityWatch server URL. Leave empty to use the default (`http://127.0.0.1:5600`).
 - `aw-watcher-vscode.authUser` / `aw-watcher-vscode.authPassword`: Optional HTTP Basic Auth credentials, for servers behind an nginx reverse proxy with `auth_basic`. Change takes effect after the **Reload ActivityWatch** command (or a window reload). Sent as an `Authorization` header.
+- `aw-watcher-vscode.apiKey`: The API key of the ActivityWatch server, if you have [set one](https://docs.activitywatch.net/en/latest/security.html#api-authentication) in its config file. Change takes effect after the **Reload ActivityWatch** command (or a window reload). Replaces `authUser` / `authPassword`, since a request can carry only one login.
 
-`serverUrl`, `authUser` and `authPassword` are machine-scoped: they are read from user (or remote machine) settings only, never from a workspace's `.vscode/settings.json`, and are restricted in untrusted workspaces. Otherwise a cloned repository could redirect your heartbeats and credentials to another host.
+`serverUrl`, `authUser`, `authPassword` and `apiKey` are machine-scoped: they are read from user (or remote machine) settings only, never from a workspace's `.vscode/settings.json`, and are restricted in untrusted workspaces. Otherwise a cloned repository could redirect your heartbeats and credentials to another host.
 
 ## Development
 
