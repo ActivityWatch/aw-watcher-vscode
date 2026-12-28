@@ -95,6 +95,9 @@ export function connectErrorMessage(err: unknown, authorization: string | undefi
     const reload = 'then run "Reload ActivityWatch".';
     // A proxy with Basic Auth names it in this header, aw-server doesn't send one.
     if (/^basic/i.test(response.headers.get('www-authenticate') ?? '')) {
+        if (authorization?.startsWith('Bearer ')) {
+            return `The server asks for a user name and password, but got the API key, so nothing is tracked. Clear the setting "aw-watcher-vscode.apiKey", fill in "aw-watcher-vscode.authUser" and "aw-watcher-vscode.authPassword", ${reload}`;
+        }
         return `The server asks for a user name and password, so nothing is tracked. Check the settings "aw-watcher-vscode.authUser" and "aw-watcher-vscode.authPassword", ${reload}`;
     }
     const reason = authorization ? 'does not accept the configured login' : 'asks for an API key';

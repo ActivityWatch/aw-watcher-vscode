@@ -119,6 +119,8 @@ describe('Basic Auth on the wire', () => {
         assert.match(connectErrorMessage(new TypeError('fetch failed'), undefined), /Couldn't connect/);
         challenge = 'Basic realm="nginx"';
         assert.match(connectErrorMessage(await refused(), undefined), /user name and password.*authUser/);
+        assert.match(connectErrorMessage(await refused(), 'Bearer k3y'), /Clear.*apiKey.*authUser/);
+        assert.doesNotMatch(connectErrorMessage(await refused(), basic('user', 'old')), /apiKey/);
     });
 
     it('malformed percent escapes still authenticate without leaking into fetch URLs', async () => {
