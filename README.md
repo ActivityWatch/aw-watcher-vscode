@@ -80,16 +80,20 @@ must also select that tag, not `master`. Merge the workflow before creating the
 first release tag so that the tagged commit contains it.
 
 The workflow lints, runs the extension-host tests, and packages one VSIX. Two
-independent jobs publish that same artifact to Visual Studio Marketplace and
-Open VSX. Publishers are installed from the committed lockfile with install
-scripts disabled, before the steps that receive publishing tokens. Configure
-repository secrets `VSCE_PAT` (permission to publish as
-`activitywatch` on Marketplace) and `OVSX_PAT` (permission to publish in the
-`activitywatch` Open VSX namespace). Do not put tokens in issues or commits.
-Missing tokens fail only the affected store job, with a named-secret message.
-If one store fails, fix its secret and rerun failed jobs; already-published
-versions are skipped on retry. Successful packaging is not proof of store
-publication: check both publish jobs and both store listings.
+independent jobs publish that same file to Visual Studio Marketplace and
+Open VSX. There are no tokens: both stores trust this workflow, after an owner
+of `activitywatch` has registered it there once.
+
+- Marketplace: [manage](https://marketplace.visualstudio.com/manage), publisher
+  `activitywatch`, **Trusted Publishing**, **Create**.
+- Open VSX: [Settings, Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers),
+  namespace `ActivityWatch`, GitHub Actions.
+
+In both: owner `ActivityWatch`, repository `aw-watcher-vscode`, workflow
+`publish.yml`, no environment.
+
+If one store fails, fix its registration and rerun the failed job; a version
+that is already published is skipped. Then check both store listings.
 
 ## Commands
 

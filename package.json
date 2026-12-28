@@ -108,6 +108,6 @@
         "vscode": "^1.1.37",
         "@vscode/test-cli": "^0.0.9",
         "@vscode/test-electron": "^2.4.0",
-        "@vscode/vsce": "^2.0.0"
+        "@vscode/vsce": "^4.1.1"
     }
 }

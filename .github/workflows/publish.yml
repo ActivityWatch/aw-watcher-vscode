@@ -47,6 +47,10 @@ jobs:
   publish:
     needs: package
     runs-on: ubuntu-latest
+    # Both stores trust this workflow file (see README), so there is no token to store.
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -57,22 +61,14 @@ jobs:
         with:
           node-version: '22.13.0'
           cache: npm
-      - name: Install locked publishers without publishing credentials
+      - name: Install locked publishers
         run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: extension-vsix
       - name: Publish to Visual Studio Marketplace
         if: matrix.store == 'marketplace'
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          test -n "$VSCE_PAT" || { echo 'Set the VSCE_PAT repository secret.' >&2; exit 1; }
-          npx --no-install vsce publish --packagePath aw-watcher-vscode.vsix --skip-duplicate
+        run: npx --no-install vsce publish --oidc --packagePath aw-watcher-vscode.vsix --skip-duplicate
       - name: Publish to Open VSX
         if: matrix.store == 'open-vsx'
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: |
-          test -n "$OVSX_PAT" || { echo 'Set the OVSX_PAT repository secret.' >&2; exit 1; }
-          npx --no-install ovsx publish aw-watcher-vscode.vsix --skip-duplicate
+        run: npx --no-install ovsx publish aw-watcher-vscode.vsix --trusted-publishing --skip-duplicate
