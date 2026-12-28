@@ -48,7 +48,9 @@ export function resolveServer(
     let user = typeof authUser === 'string' ? authUser : '';
     let password = typeof authPassword === 'string' ? authPassword : '';
 
-    const key = typeof apiKey === 'string' ? apiKey.trim() : '';
+    // fetch() throws on other characters, with the key in the error text.
+    // Without them the server answers 401, and the user hears about the key.
+    const key = typeof apiKey === 'string' ? apiKey.replace(/[^\x21-\x7e]/g, '') : '';
 
     try {
         const parsed = new URL(base);
@@ -66,9 +68,7 @@ export function resolveServer(
     }
 
     if (key) {
-        // fetch() throws on other characters, with the key in the error text.
-        // Without them the server answers 401, and the user hears about the key.
-        return { baseURL: base, authorization: `Bearer ${key.replace(/[^\x21-\x7e]/g, '')}` };
+        return { baseURL: base, authorization: `Bearer ${key}` };
     }
     return user && password ? { baseURL: base, authorization: basicAuthorization(user, password) } : { baseURL: base };
 }

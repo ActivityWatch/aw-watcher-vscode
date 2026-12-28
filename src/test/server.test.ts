@@ -61,6 +61,9 @@ describe('server target', () => {
         assert.deepStrictEqual(resolveServer('', 'user', 'pass', 'k3y'), bearer);
         assert.deepStrictEqual(resolveServer('', '', '', '  '), { baseURL: DEFAULT_SERVER_URL });
         assert.strictEqual(resolveServer('', '', '', 'k\n€3y').authorization, 'Bearer k3y');
+        // Nothing left of the key: as if none was set.
+        assert.strictEqual(resolveServer('', 'user', 'pass', '\u00a0€').authorization, basic('user', 'pass'));
+        assert.strictEqual(resolveServer('', '', '', '€€').authorization, undefined);
     });
 
     it('falls back to the base string for invalid URLs', () => {
