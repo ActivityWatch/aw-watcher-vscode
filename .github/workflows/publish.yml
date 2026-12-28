@@ -48,6 +48,8 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     # Both stores trust this workflow file (see README), so there is no token to store.
+    # The environment is part of that trust: it limits who can publish (see README).
+    environment: stores
     permissions:
       contents: read
       id-token: write

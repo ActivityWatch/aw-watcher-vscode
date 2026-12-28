@@ -90,7 +90,13 @@ of `activitywatch` has registered it there once.
   namespace `ActivityWatch`, GitHub Actions.
 
 In both: owner `ActivityWatch`, repository `aw-watcher-vscode`, workflow
-`publish.yml`, no environment.
+`publish.yml`, environment `stores`.
+
+A registration is not tied to a branch or tag: any ref that runs the registered
+workflow file is trusted. The `stores` environment is what limits publishing, so
+set it up before the first tag: the GitHub environment `stores`, limited to tags
+`v*`, and a rule that only admins can create `v*` tags. GitHub creates a missing
+environment without any protection.
 
 If one store fails, fix its registration and rerun the failed job; a version
 that is already published is skipped. Then check both store listings.
