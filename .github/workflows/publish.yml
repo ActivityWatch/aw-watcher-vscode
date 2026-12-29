@@ -1,0 +1,76 @@
+name: Publish extension
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A manual retry uses the same tag; each store can retry independently.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.13.0'
+          cache: npm
+      - name: Require a versioned tag
+        env:
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "$RELEASE_REF" != "refs/tags/v$version" ]; then
+            echo "Select the v$version tag, not a branch or a different version." >&2
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run lint
+      - run: xvfb-run --auto-servernum npm test
+      - name: Package once for both stores
+        run: npx --no-install vsce package --no-dependencies -o aw-watcher-vscode.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-vsix
+          path: aw-watcher-vscode.vsix
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    # Both stores trust this workflow file (see README), so there is no token to store.
+    # The environment is part of that trust: it limits who can publish (see README).
+    environment: stores
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [marketplace, open-vsx]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.13.0'
+          cache: npm
+      - name: Install locked publishers
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-vsix
+      - name: Publish to Visual Studio Marketplace
+        if: matrix.store == 'marketplace'
+        run: npx --no-install vsce publish --oidc --packagePath aw-watcher-vscode.vsix --skip-duplicate
+      - name: Publish to Open VSX
+        if: matrix.store == 'open-vsx'
+        run: npx --no-install ovsx publish aw-watcher-vscode.vsix --trusted-publishing --skip-duplicate

@@ -72,6 +72,35 @@ streams do not overlap:
 
 To install this extension, search for aw-watcher-vscode in the Extensions sidebar in VS Code, and install the one with ActivityWatch as the publisher name. And that's it, if Activity Watch was running, it should detect this vs-code watcher automatically. Give it some time to have some data to display and it should show in the ActivityWatch Timeline and Activity sections soon.
 
+## Publishing (maintainers)
+
+`.github/workflows/publish.yml` runs for pushed `v*` tags. The tag must match
+`package.json` exactly (for version `0.7.1`, use `v0.7.1`); a manual dispatch
+must also select that tag, not `master`. Merge the workflow before creating the
+first release tag so that the tagged commit contains it.
+
+The workflow lints, runs the extension-host tests, and packages one VSIX. Two
+independent jobs publish that same file to Visual Studio Marketplace and
+Open VSX. There are no tokens: both stores trust this workflow, after an owner
+of `activitywatch` has registered it there once.
+
+- Marketplace: [manage](https://marketplace.visualstudio.com/manage), publisher
+  `activitywatch`, **Trusted Publishing**, **Create**.
+- Open VSX: [Settings, Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers),
+  namespace `ActivityWatch`, GitHub Actions.
+
+In both: owner `ActivityWatch`, repository `aw-watcher-vscode`, workflow
+`publish.yml`, environment `stores`.
+
+A registration is not tied to a branch or tag: any ref that runs the registered
+workflow file is trusted. The `stores` environment is what limits publishing, so
+set it up before the first tag: the GitHub environment `stores`, limited to tags
+`v*`, and a rule that only admins can create `v*` tags. GitHub creates a missing
+environment without any protection.
+
+If one store fails, fix its registration and rerun the failed job; a version
+that is already published is skipped. Then check both store listings.
+
 ## Commands
 
 #### Reload ActivityWatch
