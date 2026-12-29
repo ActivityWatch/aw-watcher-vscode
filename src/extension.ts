@@ -99,6 +99,8 @@ const AWAY_CHECK_MS = 30_000;
 // The AFK watcher extends its last event every few seconds while it runs. An
 // older one says nothing about now: the watcher was stopped or has crashed.
 const AFK_EVENT_MAX_AGE_MS = 60_000;
+// Between two tabs VS Code has no active editor for some milliseconds
+const TAB_SWITCH_MS = 500;
 
 class ActivityWatch {
     private _disposable: Disposable;
@@ -126,6 +128,7 @@ class ActivityWatch {
     private _lastBranch: string = '';
     private _lastTerminalKey: string = '';
     private _isDebugging: boolean = false;
+    private _tabSwitchTimer: ReturnType<typeof setTimeout> | undefined;
 
     // Server configuration (loaded in init via loadConfigurations)
     private _enabled: boolean = true;
@@ -160,7 +163,7 @@ class ActivityWatch {
         // subscribe to VS Code Events
         const subscriptions: Disposable[] = [];
         window.onDidChangeTextEditorSelection(this._onEvent, this, subscriptions);
-        window.onDidChangeActiveTextEditor(this._onEvent, this, subscriptions);
+        window.onDidChangeActiveTextEditor(this._onEditorChanged, this, subscriptions);
 
         // Terminal events (runtime APIs, guarded for older hosts)
         if (runtimeWindow.onDidChangeActiveTerminal) {
@@ -307,6 +310,7 @@ class ActivityWatch {
         }
         ++this._initGeneration;
         clearTimeout(this._connectTimer);
+        clearTimeout(this._tabSwitchTimer);
         this._disposable.dispose();
     }
 
@@ -391,6 +395,18 @@ class ActivityWatch {
         return cwd;
     }
 
+    private _onEditorChanged() {
+        clearTimeout(this._tabSwitchTimer);
+        this._tabSwitchTimer = undefined;
+        if (!window.activeTextEditor) {
+            this._tabSwitchTimer = setTimeout(() => {
+                this._tabSwitchTimer = undefined;
+                this._onEvent();
+            }, TAB_SWITCH_MS);
+        }
+        this._onEvent();
+    }
+
     private _onTerminalEvent() {
         if (!this._enabled || !this._bucketCreated) {
             return;
@@ -459,6 +475,13 @@ class ActivityWatch {
         // Only the focused window collects. The focus callback sends the one
         // closing heartbeat without waiting for terminal metadata.
         if (!this._isFocused()) {
+            return;
+        }
+
+        // An `unknown` heartbeat in the middle of a tab switch would end the
+        // file's event (#57). If there is still no editor after that (settings,
+        // an image, a chat tab), _tabSwitchTimer reports it.
+        if (!window.activeTextEditor && this._tabSwitchTimer) {
             return;
         }
 
