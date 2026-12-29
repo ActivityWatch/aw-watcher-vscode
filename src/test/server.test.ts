@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import { AWClient } from '../../aw-client-js/src/aw-client';
-import { DEFAULT_SERVER_URL, applyAuthorization, resolveServer } from '../server';
+import { DEFAULT_SERVER_URL, applyAuthorization, connectErrorMessage, resolveServer } from '../server';
 
 const basic = (user: string, pass: string) => `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
 
@@ -55,6 +55,17 @@ describe('server target', () => {
         assert.strictEqual(target.authorization, basic('user', 'pass'));
     });
 
+    it('sends the API key as a Bearer token, instead of Basic Auth', () => {
+        const bearer = { baseURL: DEFAULT_SERVER_URL, authorization: 'Bearer k3y' };
+        assert.deepStrictEqual(resolveServer('', '', '', ' k3y\n'), bearer);
+        assert.deepStrictEqual(resolveServer('', 'user', 'pass', 'k3y'), bearer);
+        assert.deepStrictEqual(resolveServer('', '', '', '  '), { baseURL: DEFAULT_SERVER_URL });
+        assert.strictEqual(resolveServer('', '', '', 'k\n€3y').authorization, 'Bearer k3y');
+        // Nothing left of the key: as if none was set.
+        assert.strictEqual(resolveServer('', 'user', 'pass', '\u00a0€').authorization, basic('user', 'pass'));
+        assert.strictEqual(resolveServer('', '', '', '€€').authorization, undefined);
+    });
+
     it('falls back to the base string for invalid URLs', () => {
         assert.deepStrictEqual(resolveServer('not a url', 'user', 'pass'), { baseURL: 'not a url' });
     });
@@ -63,11 +74,19 @@ describe('server target', () => {
 describe('Basic Auth on the wire', () => {
     let server: http.Server;
     let seen: Array<string | undefined>;
+    let status: number;
+    let challenge: string | undefined;
 
     beforeEach(async () => {
         seen = [];
+        status = 200;
+        challenge = undefined;
         server = http.createServer((req, res) => {
             seen.push(req.headers.authorization);
+            res.statusCode = status;
+            if (challenge) {
+                res.setHeader('WWW-Authenticate', challenge);
+            }
             res.setHeader('Content-Type', 'application/json');
             res.end('{"hostname":"h","version":"v","testing":false,"device_id":"d"}');
         });
@@ -85,6 +104,26 @@ describe('Basic Auth on the wire', () => {
         applyAuthorization(client, target.authorization);
         await client.getInfo();
         assert.deepStrictEqual(seen, [basic('user', 'pass')]);
+    });
+
+    it('says that an API key is missing or wrong when the server answers 401', async () => {
+        status = 401;
+        const client = new AWClient('test', {
+            baseURL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+        });
+        const refused = () =>
+            client.ensureBucket('b', 't', 'h').then(
+                () => assert.fail('expected a 401'),
+                (e: unknown) => e
+            );
+        const err = await refused();
+        assert.match(connectErrorMessage(err, undefined), /asks for an API key.*aw-watcher-vscode\.apiKey/);
+        assert.match(connectErrorMessage(err, 'Bearer old'), /does not accept.*aw-watcher-vscode\.apiKey/);
+        assert.match(connectErrorMessage(new TypeError('fetch failed'), undefined), /Couldn't connect/);
+        challenge = 'Basic realm="nginx"';
+        assert.match(connectErrorMessage(await refused(), undefined), /user name and password.*authUser/);
+        assert.match(connectErrorMessage(await refused(), 'Bearer k3y'), /Clear.*apiKey.*authUser/);
+        assert.doesNotMatch(connectErrorMessage(await refused(), basic('user', 'old')), /apiKey/);
     });
 
     it('malformed percent escapes still authenticate without leaking into fetch URLs', async () => {

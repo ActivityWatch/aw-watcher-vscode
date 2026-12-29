@@ -37,7 +37,8 @@
             "restrictedConfigurations": [
                 "aw-watcher-vscode.serverUrl",
                 "aw-watcher-vscode.authUser",
-                "aw-watcher-vscode.authPassword"
+                "aw-watcher-vscode.authPassword",
+                "aw-watcher-vscode.apiKey"
             ]
         }
     },
@@ -81,6 +82,12 @@
                     "scope": "machine",
                     "default": "",
                     "description": "Password for HTTP Basic Auth (for servers behind an nginx reverse proxy with auth_basic)."
+                },
+                "aw-watcher-vscode.apiKey": {
+                    "type": "string",
+                    "scope": "machine",
+                    "default": "",
+                    "description": "API key of the ActivityWatch server: the api_key from its config file. Leave empty if you have not set one there. Takes effect after the Reload ActivityWatch command (or a window reload)."
                 }
             }
         }
